@@ -35,20 +35,44 @@ export default function AnalyticsPage() {
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [data, setData] = useState<UnifiedAnalyticsResponse | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (r: DateRangeKey, p: PlatformFilter, silent = false) => {
-    if (silent) setRefreshing(true);
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setError(null);
     try {
-      const res = await fetch(`/api/overview?range=${r}&platform=${p}`, { cache: "no-store" });
-      if (res.ok) setData(await res.json());
+      const res = await fetch(`/api/overview?range=${range}&platform=${platform}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`Failed to load analytics (${res.status})`);
+      setData(await res.json());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load analytics");
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [range, platform]);
 
   useEffect(() => {
-    load(range, platform);
-  }, [range, platform, load]);
+    let cancelled = false;
+    fetch(`/api/overview?range=${range}&platform=${platform}`, { cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Failed to load analytics (${res.status})`);
+        return res.json();
+      })
+      .then((json: UnifiedAnalyticsResponse) => {
+        if (cancelled) return;
+        setData(json);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load analytics");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range, platform]);
 
   const compareRows = data
     ? (["youtube", "instagram", "facebook"] as const).map((pl) => ({
@@ -64,7 +88,7 @@ export default function AnalyticsPage() {
     <AppShell
       mode={data?.mode}
       lastSynced={data?.generatedAt}
-      onRefresh={() => load(range, platform, true)}
+      onRefresh={handleRefresh}
       refreshing={refreshing}
       headerExtra={
         <div className="flex flex-wrap items-center gap-2">
@@ -133,7 +157,18 @@ export default function AnalyticsPage() {
         ))}
       </div>
 
-      {!data ? (
+      {error && !data ? (
+        <div className="glass-panel flex flex-col items-center justify-center gap-3 rounded-3xl p-10 text-center">
+          <p className="text-sm text-rose-300">{error}</p>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/12"
+          >
+            Retry
+          </button>
+        </div>
+      ) : !data ? (
         <div className="glass-panel h-80 animate-pulse rounded-3xl" />
       ) : (
         <div className="space-y-6">

@@ -83,6 +83,7 @@ export default function UploadPage() {
   const [timezone, setTimezone] = useState("Asia/Kolkata");
 
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState(0);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -224,7 +225,24 @@ export default function UploadPage() {
         {/* Form */}
         <div className="space-y-5 xl:col-span-7">
           {/* Dropzone */}
-          <label className="glass-panel-elevated group flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-white/15 px-6 py-10 text-center transition hover:border-[#38BDF8]/50">
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              const dropped = e.dataTransfer.files?.[0] || null;
+              if (dropped) handleFile(dropped);
+            }}
+            className={`glass-panel-elevated group flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed px-6 py-10 text-center transition ${
+              dragging
+                ? "border-[#38BDF8] bg-[#38BDF8]/10"
+                : "border-white/15 hover:border-[#38BDF8]/50"
+            }`}
+          >
             <input
               type="file"
               accept="video/mp4,video/quicktime,video/webm"

@@ -9,10 +9,13 @@ import {
   startOfWeek,
   endOfWeek,
   addDays,
+  addMonths,
   isSameMonth,
   isSameDay,
 } from "date-fns";
 import {
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Play,
   Plus,
@@ -40,9 +43,9 @@ export default function CalendarPage() {
   const [runningQueue, setRunningQueue] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [viewMonth, setViewMonth] = useState(() => startOfMonth(new Date()));
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/schedule", { cache: "no-store" });
       if (res.ok) {
@@ -55,13 +58,24 @@ export default function CalendarPage() {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    fetch("/api/schedule", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (!cancelled && d) setPosts(d.posts || []);
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const calendarDays = useMemo(() => {
-    const now = new Date();
-    const start = startOfWeek(startOfMonth(now), { weekStartsOn: 1 });
-    const end = endOfWeek(endOfMonth(now), { weekStartsOn: 1 });
+    const start = startOfWeek(startOfMonth(viewMonth), { weekStartsOn: 1 });
+    const end = endOfWeek(endOfMonth(viewMonth), { weekStartsOn: 1 });
     const days: Date[] = [];
     let cur = start;
     while (cur <= end) {
@@ -69,7 +83,7 @@ export default function CalendarPage() {
       cur = addDays(cur, 1);
     }
     return days;
-  }, []);
+  }, [viewMonth]);
 
   const runDueNow = async () => {
     setRunningQueue(true);
@@ -162,16 +176,49 @@ export default function CalendarPage() {
 
       {/* Month Calendar Grid */}
       <div className="glass-panel mb-6 overflow-hidden rounded-3xl p-4 sm:p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-base font-semibold text-white">
-            {format(new Date(), "MMMM yyyy")}
-          </h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-white">
+              {format(viewMonth, "MMMM yyyy")}
+            </h2>
+            <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#070B13] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMonth((m) => addMonths(m, -1))}
+                className="rounded-md p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                aria-label="Previous month"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMonth(startOfMonth(new Date()))}
+                className="rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMonth((m) => addMonths(m, 1))}
+                className="rounded-md p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                aria-label="Next month"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
           <div className="flex items-center gap-3 text-[11px] text-slate-400">
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-sky-400" /> Scheduled
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-400" /> Published
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-amber-400" /> Partial
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-rose-400" /> Failed
             </span>
           </div>
         </div>
@@ -184,7 +231,7 @@ export default function CalendarPage() {
 
         <div className="grid grid-cols-7 gap-1.5">
           {calendarDays.map((day) => {
-            const inMonth = isSameMonth(day, new Date());
+            const inMonth = isSameMonth(day, viewMonth);
             const isToday = isSameDay(day, new Date());
             const dayPosts = posts.filter((p) => isSameDay(new Date(p.scheduledAt), day));
             return (

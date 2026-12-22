@@ -78,29 +78,54 @@ export default function OverviewPage() {
   const [queue, setQueue] = useState<ScheduledPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async (r: DateRangeKey, p: PlatformFilter, silent = false) => {
-    if (silent) setRefreshing(true);
-    else setLoading(true);
+  const fetchOverviewAndQueue = useCallback(async (r: DateRangeKey, p: PlatformFilter) => {
+    const [ovRes, qRes] = await Promise.all([
+      fetch(`/api/overview?range=${r}&platform=${p}`, { cache: "no-store" }),
+      fetch("/api/schedule", { cache: "no-store" }),
+    ]);
+    if (!ovRes.ok) throw new Error(`Failed to load analytics (${ovRes.status})`);
+    const ovJson: UnifiedAnalyticsResponse = await ovRes.json();
+    const qJson = qRes.ok ? await qRes.json() : { posts: [] };
+    return { ovJson, posts: (qJson.posts || []) as ScheduledPost[] };
+  }, []);
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setError(null);
     try {
-      const [ovRes, qRes] = await Promise.all([
-        fetch(`/api/overview?range=${r}&platform=${p}`, { cache: "no-store" }),
-        fetch("/api/schedule", { cache: "no-store" }),
-      ]);
-      if (ovRes.ok) setData(await ovRes.json());
-      if (qRes.ok) {
-        const qJson = await qRes.json();
-        setQueue(qJson.posts || []);
-      }
+      const { ovJson, posts } = await fetchOverviewAndQueue(range, platform);
+      setData(ovJson);
+      setQueue(posts);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load studio data");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [fetchOverviewAndQueue, range, platform]);
 
   useEffect(() => {
-    loadData(range, platform);
-  }, [range, platform, loadData]);
+    let cancelled = false;
+    fetchOverviewAndQueue(range, platform)
+      .then(({ ovJson, posts }) => {
+        if (cancelled) return;
+        setData(ovJson);
+        setQueue(posts);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load studio data");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range, platform, fetchOverviewAndQueue]);
 
   const upcoming = queue
     .filter((q) => q.status === "scheduled" || q.status === "draft")
@@ -147,7 +172,7 @@ export default function OverviewPage() {
     <AppShell
       mode={data?.mode}
       lastSynced={data?.generatedAt}
-      onRefresh={() => loadData(range, platform, true)}
+      onRefresh={handleRefresh}
       refreshing={refreshing}
       headerExtra={headerControls}
     >
@@ -167,13 +192,24 @@ export default function OverviewPage() {
             className="inline-flex items-center gap-2 rounded-xl border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-3.5 py-2 text-xs font-medium text-[#7DD3FC] transition hover:bg-[#38BDF8]/18"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Showing demo preview — Connect YouTube ({data.channelId.slice(0, 8)}…) &amp; Meta
+            Showing demo preview — Connect YouTube &amp; Meta
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         )}
       </div>
 
-      {loading || !data ? (
+      {error && !data ? (
+        <div className="glass-panel flex flex-col items-center justify-center gap-3 rounded-3xl p-10 text-center">
+          <p className="text-sm text-rose-300">{error}</p>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/12"
+          >
+            Retry
+          </button>
+        </div>
+      ) : loading || !data ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="glass-panel h-32 animate-pulse rounded-2xl" />

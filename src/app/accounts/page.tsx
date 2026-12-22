@@ -15,17 +15,21 @@ import type { StatusResponse } from "@/lib/types";
 
 export default function AccountsPage() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [metaTest, setMetaTest] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/status", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error(`Failed to load connection status (${r.status})`);
+        return r.json();
+      })
       .then((d) => {
         if (d) setStatus(d);
       })
-      .catch(() => null);
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Failed to load status"));
   }, []);
 
   const copy = async (text: string, key: string) => {
@@ -69,7 +73,11 @@ export default function AccountsPage() {
         </p>
       </div>
 
-      {!status ? (
+      {loadError && !status ? (
+        <div className="glass-panel rounded-3xl p-8 text-center text-sm text-rose-300">
+          {loadError}
+        </div>
+      ) : !status ? (
         <div className="glass-panel h-64 animate-pulse rounded-3xl" />
       ) : (
         <div className="space-y-6">

@@ -21,15 +21,21 @@ export default function AccountsPage() {
 
   useEffect(() => {
     fetch("/api/status", { cache: "no-store" })
-      .then((r) => r.json())
-      .then(setStatus)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setStatus(d);
+      })
       .catch(() => null);
   }, []);
 
-  const copy = (text: string, key: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1600);
+  const copy = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1600);
+    } catch {
+      setCopiedKey(null);
+    }
   };
 
   const runMetaTest = async () => {
@@ -39,6 +45,14 @@ export default function AccountsPage() {
       const res = await fetch("/api/oauth/meta/test", { method: "POST" });
       const data = await res.json();
       setMetaTest(JSON.stringify(data, null, 2));
+    } catch (err) {
+      setMetaTest(
+        JSON.stringify(
+          { error: err instanceof Error ? err.message : "Network error testing Meta connection" },
+          null,
+          2
+        )
+      );
     } finally {
       setTesting(false);
     }

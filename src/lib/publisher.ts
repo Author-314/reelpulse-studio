@@ -26,7 +26,9 @@ export async function publishPostNow(post: ScheduledPost): Promise<ScheduledPost
       if (prev?.status === "published") return prev;
       if (platform === "youtube") return publishToYouTube(post);
       if (platform === "instagram") {
-        return publishToInstagram(post, prev?.igCreationId || prev?.externalId);
+        // Only resume an in-flight container; failed/expired attempts create a fresh container
+        const resumeId = prev?.status === "processing" ? prev.igCreationId : undefined;
+        return publishToInstagram(post, resumeId);
       }
       return publishToFacebook(post);
     })

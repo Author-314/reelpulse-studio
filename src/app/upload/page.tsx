@@ -25,6 +25,39 @@ interface VideoMeta {
   isVertical: boolean;
 }
 
+function zonedLocalToIso(localDateTime: string, timeZone: string): string {
+  const [datePart, timePart] = localDateTime.split("T");
+  if (!datePart || !timePart) return new Date(localDateTime).toISOString();
+  const [y, m, d] = datePart.split("-").map(Number);
+  const [hh, mm] = timePart.split(":").map(Number);
+  const utcGuess = Date.UTC(y, m - 1, d, hh, mm, 0);
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(utcGuess));
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value || 0);
+    const asUtc = Date.UTC(
+      get("year"),
+      get("month") - 1,
+      get("day"),
+      get("hour"),
+      get("minute"),
+      get("second")
+    );
+    const offsetMs = asUtc - utcGuess;
+    return new Date(utcGuess - offsetMs).toISOString();
+  } catch {
+    return new Date(localDateTime).toISOString();
+  }
+}
+
 export default function UploadPage() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
@@ -38,6 +71,7 @@ export default function UploadPage() {
   const [previewPlatform, setPreviewPlatform] = useState<Platform>("youtube");
   const [addShortsTag, setAddShortsTag] = useState(true);
   const [youtubePrivacy, setYoutubePrivacy] = useState<"public" | "unlisted" | "private">("public");
+  const [bestSlotLabel, setBestSlotLabel] = useState("Sunday · 8:00 PM IST");
 
   const defaultWhen = () => {
     const dt = new Date(Date.now() + 2 * 3_600_000);
@@ -51,6 +85,17 @@ export default function UploadPage() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/overview?range=28d&platform=all", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.audience?.bestSlot?.dayLabel && d?.audience?.bestSlot?.hourLabel) {
+          setBestSlotLabel(`${d.audience.bestSlot.dayLabel} · ${d.audience.bestSlot.hourLabel}`);
+        }
+      })
+      .catch(() => null);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -93,6 +138,10 @@ export default function UploadPage() {
       setFeedback({ type: "err", text: "Add a short title / hook before scheduling." });
       return;
     }
+    if (!publishNow && !scheduledLocal) {
+      setFeedback({ type: "err", text: "Pick a valid schedule date and time." });
+      return;
+    }
     setBusy(true);
     setProgress(0);
     setFeedback(null);
@@ -113,6 +162,10 @@ export default function UploadPage() {
         videoSizeBytes = file.size;
       }
 
+      const scheduledIso = publishNow
+        ? new Date().toISOString()
+        : zonedLocalToIso(scheduledLocal, timezone);
+
       const res = await fetch("/api/schedule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -126,7 +179,7 @@ export default function UploadPage() {
           videoSizeBytes,
           videoDurationSec: meta?.durationSec,
           aspectRatio: meta?.aspectRatio,
-          scheduledAt: new Date(scheduledLocal).toISOString(),
+          scheduledAt: scheduledIso,
           timezone,
           addShortsTag,
           youtubePrivacy,
@@ -344,7 +397,7 @@ export default function UploadPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#10B981]/25 bg-[#10B981]/10 px-3.5 py-2.5 text-xs text-emerald-300">
               <span className="flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5" />
-                Best audience window from heatmap: <strong>Sunday · 8:00 PM IST</strong>
+                Best audience window from heatmap: <strong>{bestSlotLabel}</strong>
               </span>
               <label className="flex cursor-pointer items-center gap-2 text-slate-200">
                 <input

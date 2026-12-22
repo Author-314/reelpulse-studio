@@ -57,6 +57,20 @@ const ThreeDTrafficRing = dynamic(
   }
 );
 
+function DeltaPill({ value, hideZero }: { value: number; hideZero?: boolean }) {
+  if (hideZero && value === 0) return null;
+  const positive = value >= 0;
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+        positive ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"
+      }`}
+    >
+      {formatSignedPct(value)}
+    </span>
+  );
+}
+
 export default function OverviewPage() {
   const [range, setRange] = useState<DateRangeKey>("28d");
   const [platform, setPlatform] = useState<PlatformFilter>("all");
@@ -179,9 +193,7 @@ export default function OverviewPage() {
                   <span className="font-display tabular-nums text-3xl font-bold text-white">
                     {formatCompact(data.kpis.totalViews)}
                   </span>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400 tabular-nums">
-                    {formatSignedPct(data.kpis.totalViewsDelta)}
-                  </span>
+                  <DeltaPill value={data.kpis.totalViewsDelta} hideZero={data.mode !== "demo"} />
                 </div>
                 <div className="mt-2 text-xs text-slate-400 tabular-nums">
                   {formatCompact(data.kpis.engagedViews)} engaged views
@@ -199,12 +211,11 @@ export default function OverviewPage() {
                   <span className="font-display tabular-nums text-3xl font-bold text-white">
                     {formatHours(data.kpis.watchTimeHours)}
                   </span>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400 tabular-nums">
-                    {formatSignedPct(data.kpis.watchTimeHoursDelta)}
-                  </span>
+                  <DeltaPill value={data.kpis.watchTimeHoursDelta} hideZero={data.mode !== "demo"} />
                 </div>
                 <div className="mt-2 text-xs text-slate-400 tabular-nums">
-                  Avg duration {data.kpis.avgViewDurationSec}s · {formatPct(data.kpis.avgViewPct)} retained
+                  Avg duration {data.kpis.avgViewDurationSec}s
+                  {data.kpis.avgViewPct > 0 ? ` · ${formatPct(data.kpis.avgViewPct)} retained` : ""}
                 </div>
               </div>
             </TiltCard>
@@ -217,11 +228,9 @@ export default function OverviewPage() {
                 </div>
                 <div className="mt-3 flex items-baseline gap-2.5">
                   <span className="font-display tabular-nums text-3xl font-bold text-white">
-                    {formatPct(data.kpis.stayedToWatchPct)}
+                    {data.kpis.stayedToWatchPct > 0 ? formatPct(data.kpis.stayedToWatchPct) : "—"}
                   </span>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400 tabular-nums">
-                    {formatSignedPct(data.kpis.stayedToWatchDelta)}
-                  </span>
+                  <DeltaPill value={data.kpis.stayedToWatchDelta} hideZero={data.mode !== "demo"} />
                 </div>
                 <div className="mt-2 text-xs text-slate-400 tabular-nums">
                   Engagement rate {formatPct(data.kpis.engagementRatePct, 2)}
@@ -239,8 +248,15 @@ export default function OverviewPage() {
                   <span className="font-display tabular-nums text-3xl font-bold text-white">
                     {formatCompact(data.kpis.followersTotal)}
                   </span>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400 tabular-nums">
-                    +{formatCompact(data.kpis.followersNet)}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                      data.kpis.followersNet >= 0
+                        ? "bg-emerald-500/15 text-emerald-400"
+                        : "bg-rose-500/15 text-rose-400"
+                    }`}
+                  >
+                    {data.kpis.followersNet >= 0 ? "+" : ""}
+                    {formatCompact(data.kpis.followersNet)}
                   </span>
                 </div>
                 <div className="mt-2 text-xs text-slate-400 tabular-nums">

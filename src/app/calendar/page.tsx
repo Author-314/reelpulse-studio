@@ -27,6 +27,7 @@ import type { ScheduledPost } from "@/lib/types";
 const STATUS_STYLE: Record<string, string> = {
   scheduled: "border-sky-500/35 bg-sky-500/12 text-sky-300",
   published: "border-emerald-500/35 bg-emerald-500/12 text-emerald-300",
+  partial: "border-amber-500/35 bg-amber-500/12 text-amber-300",
   uploading: "border-amber-500/35 bg-amber-500/12 text-amber-300",
   processing: "border-amber-500/35 bg-amber-500/12 text-amber-300",
   failed: "border-rose-500/35 bg-rose-500/12 text-rose-300",
@@ -78,10 +79,12 @@ export default function CalendarPage() {
       const data = await res.json();
       setMsg(
         res.ok
-          ? `Queue checked (${data.checked} total, ${data.processed} due published).`
+          ? `Queue checked (${data.checked} total, ${data.processed} due processed).`
           : data.error || "Queue run failed"
       );
       await load();
+    } catch {
+      setMsg("Network error while running due queue.");
     } finally {
       setRunningQueue(false);
     }
@@ -95,6 +98,8 @@ export default function CalendarPage() {
       const data = await res.json();
       if (!res.ok) setMsg(data.error || "Publish failed");
       await load();
+    } catch {
+      setMsg("Network error while publishing post.");
     } finally {
       setBusyId(null);
     }
@@ -102,9 +107,16 @@ export default function CalendarPage() {
 
   const removeOne = async (id: string) => {
     setBusyId(id);
+    setMsg(null);
     try {
-      await fetch(`/api/schedule/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/schedule/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setMsg(data.error || "Failed to delete post");
+      }
       await load();
+    } catch {
+      setMsg("Network error while deleting post.");
     } finally {
       setBusyId(null);
     }
@@ -290,7 +302,12 @@ export default function CalendarPage() {
                       onClick={() => publishOne(post.id)}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-50"
                     >
-                      <Play className="h-3 w-3" /> Publish Now
+                      <Play className="h-3 w-3" />
+                      {post.status === "partial"
+                        ? "Retry Failed"
+                        : post.status === "processing"
+                        ? "Check Status"
+                        : "Publish Now"}
                     </button>
                   )}
                   <button

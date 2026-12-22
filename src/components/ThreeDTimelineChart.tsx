@@ -151,6 +151,16 @@ export function ThreeDTimelineChart({
     const barsGroup = new THREE.Group();
     const interactiveMeshes: THREE.Mesh[] = [];
 
+    // Share geometries & cap material across all bars to reduce WebGL allocations
+    const sharedBarGeo = new THREE.BoxGeometry(barWidth, 1, barDepth);
+    sharedBarGeo.translate(0, 0.5, 0);
+    const sharedCapGeo = new THREE.BoxGeometry(barWidth * 1.02, 0.06, barDepth * 1.02);
+    const sharedCapMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.5,
+    });
+
     sampled.forEach((point, idx) => {
       const t = sampled.length === 1 ? 0.5 : idx / (sampled.length - 1);
       const x = (t - 0.5) * spanX;
@@ -161,8 +171,6 @@ export function ThreeDTimelineChart({
         const cfg = palette[plat];
         const z = activePlatforms.length === 1 ? 0 : cfg.z;
 
-        const geo = new THREE.BoxGeometry(barWidth, 1, barDepth);
-        geo.translate(0, 0.5, 0);
         const mat = new THREE.MeshPhysicalMaterial({
           color: cfg.color,
           emissive: cfg.emissive,
@@ -175,7 +183,7 @@ export function ThreeDTimelineChart({
           opacity: 0.92,
         });
 
-        const mesh = new THREE.Mesh(geo, mat);
+        const mesh = new THREE.Mesh(sharedBarGeo, mat);
         mesh.position.set(x, 0, z);
         mesh.scale.set(1, 0.05, 1);
         mesh.userData = {
@@ -188,14 +196,7 @@ export function ThreeDTimelineChart({
         barsGroup.add(mesh);
         interactiveMeshes.push(mesh);
 
-        // Glowing cap light strip on top
-        const capGeo = new THREE.BoxGeometry(barWidth * 1.02, 0.06, barDepth * 1.02);
-        const capMat = new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.5,
-        });
-        const cap = new THREE.Mesh(capGeo, capMat);
+        const cap = new THREE.Mesh(sharedCapGeo, sharedCapMat);
         cap.position.y = 1.0;
         mesh.add(cap);
       });
@@ -359,15 +360,21 @@ export function ThreeDTimelineChart({
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+      const geos = new Set<THREE.BufferGeometry>();
+      const mats = new Set<THREE.Material>();
       scene.traverse((obj) => {
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-        const m = (obj as THREE.Mesh).material;
-        if (Array.isArray(m)) m.forEach((x) => x.dispose());
-        else if (m) m.dispose();
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) geos.add(mesh.geometry);
+        if (Array.isArray(mesh.material)) mesh.material.forEach((x) => mats.add(x));
+        else if (mesh.material) mats.add(mesh.material);
       });
+      geos.forEach((g) => g.dispose());
+      mats.forEach((m) => m.dispose());
       renderer.dispose();
     };
   }, [data, platformFilter]);
+
+  const maxTooltipLeft = Math.max(12, (containerRef.current?.clientWidth || 600) - 236);
 
   return (
     <div className="glass-panel-elevated relative overflow-hidden rounded-3xl p-5 sm:p-6">
@@ -438,7 +445,7 @@ export function ThreeDTimelineChart({
             <div
               className="pointer-events-none absolute z-20 w-56 rounded-2xl border border-white/15 bg-[#080D18]/92 p-3.5 text-xs shadow-2xl backdrop-blur-xl"
               style={{
-                left: Math.min(Math.max(hovered.x + 14, 12), 540),
+                left: Math.min(Math.max(hovered.x + 14, 12), maxTooltipLeft),
                 top: Math.max(hovered.y - 120, 12),
               }}
             >

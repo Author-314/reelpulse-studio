@@ -7,6 +7,7 @@ import {
   CalendarClock,
   LayoutDashboard,
   Lock,
+  LogOut,
   Menu,
   PlugZap,
   Plus,
@@ -14,7 +15,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
@@ -41,6 +42,91 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [authInfo, setAuthInfo] = useState<{ authEnabled: boolean; authenticated: boolean } | null>(
+    null
+  );
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setAuthInfo(d);
+      })
+      .catch(() => null);
+  }, []);
+
+  const handleLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "Sign in failed");
+        return;
+      }
+      window.location.reload();
+    } catch {
+      setAuthError("Network error while signing in");
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/auth", { method: "DELETE" });
+    window.location.reload();
+  };
+
+  if (authInfo?.authEnabled && !authInfo.authenticated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <form
+          onSubmit={handleLogin}
+          className="glass-panel-elevated w-full max-w-sm space-y-4 rounded-3xl p-6"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF3B5C] via-[#F97316] to-[#38BDF8]">
+              <Lock className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h1 className="font-display text-lg font-bold text-white">ReelPulse Studio</h1>
+              <p className="text-xs text-slate-400">Enter dashboard password to unlock</p>
+            </div>
+          </div>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Dashboard password"
+            autoFocus
+            required
+            className="w-full rounded-xl border border-white/10 bg-[#070B13] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-[#38BDF8]"
+          />
+          {authError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/12 px-3 py-2 text-xs text-rose-300">
+              {authError}
+            </div>
+          )}
+          <button
+            type="submit"
+            disabled={signingIn}
+            className="w-full rounded-xl bg-gradient-to-r from-[#FF3B5C] to-[#F97316] py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+          >
+            {signingIn ? "Unlocking…" : "Unlock Studio"}
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   const modeBadge =
     mode === "live"
@@ -117,7 +203,7 @@ export function AppShell({
               <span className="flex items-center gap-2 text-slate-300">
                 <span className="h-2 w-2 rounded-full bg-[#FF3B5C]" /> YouTube Shorts
               </span>
-              <span className="text-slate-500">UC8N…h4A</span>
+              <span className="text-slate-500">Channel</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-slate-300">
@@ -143,10 +229,21 @@ export function AppShell({
           <Plus className="h-4 w-4" />
           New Reel
         </Link>
-        <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-          <Lock className="h-3 w-3" />
-          <span>Single-Creator Private Deck</span>
-        </div>
+        {authInfo?.authEnabled ? (
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/8 bg-white/[0.03] py-1.5 text-[11px] text-slate-400 transition hover:bg-white/[0.07] hover:text-white"
+          >
+            <LogOut className="h-3 w-3" />
+            <span>Lock Studio</span>
+          </button>
+        ) : (
+          <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+            <Lock className="h-3 w-3" />
+            <span>Single-Creator Private Deck</span>
+          </div>
+        )}
       </div>
     </div>
   );

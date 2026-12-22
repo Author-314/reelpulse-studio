@@ -3,6 +3,20 @@ import type { EnvDiagnostic } from "./types";
 export const DEFAULT_YOUTUBE_CHANNEL_ID = "UC8N33H8oVinOX8UnCdwYh4A";
 export const DEFAULT_TIMEZONE = "Asia/Kolkata";
 
+export function isAllowedBlobUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host.endsWith(".public.blob.vercel-storage.com") ||
+      host.endsWith(".blob.vercel-storage.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function getAppConfig() {
   return {
     youtubeChannelId:

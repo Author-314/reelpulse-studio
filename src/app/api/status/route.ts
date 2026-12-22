@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAuthEnabled, isAuthenticated } from "@/lib/auth";
 import {
   DEFAULT_TIMEZONE,
   getAppConfig,
@@ -8,10 +9,13 @@ import {
   isInstagramConfigured,
   isYouTubeConfigured,
 } from "@/lib/config";
-import { isAuthEnabled } from "@/lib/auth";
 import type { StatusResponse } from "@/lib/types";
 
 export async function GET(request: Request) {
+  if (!(await isAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const cfg = getAppConfig();
   const origin = new URL(request.url).origin;
 

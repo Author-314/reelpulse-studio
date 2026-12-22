@@ -3,7 +3,9 @@ import { cookies } from "next/headers";
 import { getAppConfig } from "./config";
 
 const COOKIE_NAME = "reelpulse_session";
+const OAUTH_STATE_COOKIE = "reelpulse_oauth_state";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 14; // 14 days
+const OAUTH_STATE_MAX_AGE_SECONDS = 60 * 10; // 10 minutes
 
 function signPayload(payload: string, secret: string): string {
   return crypto.createHmac("sha256", secret).update(payload).digest("base64url");
@@ -44,6 +46,18 @@ export function verifySessionToken(token: string | undefined | null): boolean {
   }
 }
 
+export function createOAuthState(): string {
+  return crypto.randomBytes(24).toString("base64url");
+}
+
+export async function verifyOAuthState(candidate: string | null): Promise<boolean> {
+  if (!candidate) return false;
+  const store = await cookies();
+  const expected = store.get(OAUTH_STATE_COOKIE)?.value;
+  if (!expected) return false;
+  return timingSafeEqualStr(candidate, expected);
+}
+
 export function verifyPassword(candidate: string): boolean {
   const { dashboardPassword } = getAppConfig();
   if (!dashboardPassword) return true;
@@ -72,4 +86,13 @@ export const SESSION_COOKIE_CONFIG = {
   secure: process.env.NODE_ENV === "production",
   path: "/",
   maxAge: MAX_AGE_SECONDS,
+};
+
+export const OAUTH_STATE_COOKIE_CONFIG = {
+  name: OAUTH_STATE_COOKIE,
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: OAUTH_STATE_MAX_AGE_SECONDS,
 };

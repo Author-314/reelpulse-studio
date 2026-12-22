@@ -11,13 +11,14 @@ export function ThreeDTrafficRing({
   sources: TrafficSourceItem[];
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState<TrafficSourceItem | null>(sources[0] || null);
-  const hoveredKeyRef = useRef<string | null>(sources[0]?.key || null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [webglError, setWebglError] = useState(false);
+  const active = sources.find((s) => s.key === selectedKey) ?? sources[0] ?? null;
+  const hoveredKeyRef = useRef<string | null>(active?.key || null);
 
   useEffect(() => {
-    setActive(sources[0] || null);
-    hoveredKeyRef.current = sources[0]?.key || null;
-  }, [sources]);
+    hoveredKeyRef.current = active?.key || null;
+  }, [active]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -27,6 +28,7 @@ export function ThreeDTrafficRing({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     } catch {
+      queueMicrotask(() => setWebglError(true));
       return;
     }
 
@@ -106,7 +108,7 @@ export function ThreeDTrafficRing({
       if (hits.length > 0) {
         const s = (hits[0].object as THREE.Mesh).userData.src as TrafficSourceItem;
         hoveredKeyRef.current = s.key;
-        setActive(s);
+        setSelectedKey(s.key);
         renderer.domElement.style.cursor = "pointer";
       } else {
         renderer.domElement.style.cursor = "default";
@@ -123,12 +125,16 @@ export function ThreeDTrafficRing({
     };
     window.addEventListener("resize", onResize);
 
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
     let raf = 0;
     const t0 = performance.now();
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
       const t = (now - t0) / 1000;
-      ringGroup.rotation.y = t * 0.2;
+      if (!prefersReduced) ringGroup.rotation.y = t * 0.2;
       for (const m of meshes) {
         const s = m.userData.src as TrafficSourceItem;
         const isHot = s.key === hoveredKeyRef.current;
@@ -158,7 +164,13 @@ export function ThreeDTrafficRing({
   return (
     <div className="grid gap-5 lg:grid-cols-12 items-center">
       <div className="relative h-[290px] w-full lg:col-span-5">
-        <div ref={mountRef} className="h-full w-full" />
+        {webglError ? (
+          <div className="flex h-full items-center justify-center rounded-2xl border border-white/10 bg-[#080C15] px-4 text-center text-xs text-slate-400">
+            WebGL unavailable — select any traffic source on the right.
+          </div>
+        ) : (
+          <div ref={mountRef} className="h-full w-full" />
+        )}
         {active && (
           <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
             <div className="rounded-xl border border-white/12 bg-[#070B13]/85 px-3.5 py-2 text-center backdrop-blur-md">
@@ -183,11 +195,11 @@ export function ThreeDTrafficRing({
               type="button"
               onMouseEnter={() => {
                 hoveredKeyRef.current = src.key;
-                setActive(src);
+                setSelectedKey(src.key);
               }}
               onClick={() => {
                 hoveredKeyRef.current = src.key;
-                setActive(src);
+                setSelectedKey(src.key);
               }}
               className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
                 isHot

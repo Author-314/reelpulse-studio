@@ -21,6 +21,7 @@ export function ThreeDTimelineChart({
     point: DailyMetricPoint;
     x: number;
     y: number;
+    maxLeft: number;
   } | null>(null);
   const [webglError, setWebglError] = useState(false);
 
@@ -61,7 +62,7 @@ export function ThreeDTimelineChart({
         powerPreference: "high-performance",
       });
     } catch {
-      setWebglError(true);
+      queueMicrotask(() => setWebglError(true));
       return;
     }
 
@@ -257,6 +258,7 @@ export function ThreeDTimelineChart({
           point: pt,
           x: e.clientX - rect.left,
           y: e.clientY - rect.top,
+          maxLeft: Math.max(12, rect.width - 236),
         });
         renderer.domElement.style.cursor = "pointer";
       } else {
@@ -374,8 +376,6 @@ export function ThreeDTimelineChart({
     };
   }, [data, platformFilter]);
 
-  const maxTooltipLeft = Math.max(12, (containerRef.current?.clientWidth || 600) - 236);
-
   return (
     <div className="glass-panel-elevated relative overflow-hidden rounded-3xl p-5 sm:p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -445,7 +445,7 @@ export function ThreeDTimelineChart({
             <div
               className="pointer-events-none absolute z-20 w-56 rounded-2xl border border-white/15 bg-[#080D18]/92 p-3.5 text-xs shadow-2xl backdrop-blur-xl"
               style={{
-                left: Math.min(Math.max(hovered.x + 14, 12), maxTooltipLeft),
+                left: Math.min(Math.max(hovered.x + 14, 12), hovered.maxLeft),
                 top: Math.max(hovered.y - 120, 12),
               }}
             >

@@ -18,7 +18,8 @@ export function RetentionChart({
   data: RetentionPoint[];
   stayedPct: number;
 }) {
-  const swipedPct = Number(Math.max(0, 100 - stayedPct).toFixed(1));
+  const hasHookMetric = stayedPct > 0;
+  const swipedPct = hasHookMetric ? Number(Math.max(0, 100 - stayedPct).toFixed(1)) : 0;
 
   return (
     <div className="space-y-4">
@@ -32,30 +33,38 @@ export function RetentionChart({
             Target Shorts benchmark: <strong className="text-emerald-400">70%+</strong>
           </span>
         </div>
-        <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/10">
-          <div
-            className="h-full bg-gradient-to-r from-[#10B981] to-[#38BDF8]"
-            style={{ width: `${stayedPct}%` }}
-          />
-          <div
-            className="h-full bg-white/15"
-            style={{ width: `${swipedPct}%` }}
-          />
-        </div>
-        <div className="mt-2.5 flex items-center justify-between text-xs tabular-nums">
-          <div>
-            <span className="font-display text-lg font-bold text-emerald-400">
-              {stayedPct.toFixed(1)}%
-            </span>
-            <span className="ml-2 text-slate-400">Stayed to watch</span>
-          </div>
-          <div>
-            <span className="font-display text-lg font-bold text-slate-300">
-              {swipedPct.toFixed(1)}%
-            </span>
-            <span className="ml-2 text-slate-400">Swiped away</span>
-          </div>
-        </div>
+        {hasHookMetric ? (
+          <>
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full bg-gradient-to-r from-[#10B981] to-[#38BDF8]"
+                style={{ width: `${stayedPct}%` }}
+              />
+              <div
+                className="h-full bg-white/15"
+                style={{ width: `${swipedPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between text-xs tabular-nums">
+              <div>
+                <span className="font-display text-lg font-bold text-emerald-400">
+                  {stayedPct.toFixed(1)}%
+                </span>
+                <span className="ml-2 text-slate-400">Stayed to watch</span>
+              </div>
+              <div>
+                <span className="font-display text-lg font-bold text-slate-300">
+                  {swipedPct.toFixed(1)}%
+                </span>
+                <span className="ml-2 text-slate-400">Swiped away</span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-slate-400">
+            Shorts swipe-away ratio is not exposed by the live API for this range — view inside YouTube Studio.
+          </p>
+        )}
       </div>
 
       {/* Curve */}

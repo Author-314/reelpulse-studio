@@ -49,28 +49,28 @@ export function VideoTable({ items }: { items: ContentItem[] }) {
               <th className="px-5 py-3 font-medium">Content</th>
               <th className="px-3 py-3 font-medium">Platform</th>
               <th className="px-3 py-3 font-medium">
-                <button type="button" onClick={() => toggleSort("views")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("views")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "views" ? "text-white" : ""}`}>
                   <Eye className="h-3 w-3" /> Views <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th className="px-3 py-3 font-medium">
-                <button type="button" onClick={() => toggleSort("stayedToWatchPct")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("stayedToWatchPct")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "stayedToWatchPct" ? "text-white" : ""}`}>
                   Stayed % <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th className="px-3 py-3 font-medium">
-                <button type="button" onClick={() => toggleSort("avgViewPct")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("avgViewPct")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "avgViewPct" ? "text-white" : ""}`}>
                   Avg Retention <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th className="px-3 py-3 font-medium">
-                <button type="button" onClick={() => toggleSort("likes")} className="inline-flex items-center gap-1 hover:text-white">
-                  <Heart className="h-3 w-3" /> Likes
+                <button type="button" onClick={() => toggleSort("likes")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "likes" ? "text-white" : ""}`}>
+                  <Heart className="h-3 w-3" /> Likes <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th className="px-3 py-3 font-medium">
-                <button type="button" onClick={() => toggleSort("shares")} className="inline-flex items-center gap-1 hover:text-white">
-                  <Share2 className="h-3 w-3" /> Shares
+                <button type="button" onClick={() => toggleSort("shares")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "shares" ? "text-white" : ""}`}>
+                  <Share2 className="h-3 w-3" /> Shares <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th className="px-3 py-3 font-medium">Top Source</th>
@@ -78,7 +78,13 @@ export function VideoTable({ items }: { items: ContentItem[] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.05]">
-            {sorted.map((item) => (
+            {sorted.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="px-5 py-8 text-center text-xs text-slate-400">
+                  No videos found for this platform and date range.
+                </td>
+              </tr>
+            ) : sorted.map((item) => (
               <tr key={item.id} className="transition hover:bg-white/[0.035]">
                 <td className="px-5 py-3">
                   <div className="flex items-center gap-3">

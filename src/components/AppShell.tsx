@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BookOpen,
   CalendarClock,
   LayoutDashboard,
   Lock,
@@ -18,6 +19,7 @@ import {
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 const NAV_ITEMS = [
+  { href: "/guide", label: "Start Here & Guides", icon: BookOpen },
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/analytics", label: "Analytics Studio", icon: BarChart3 },
   { href: "/upload", label: "Upload & Schedule", icon: UploadCloud },
@@ -81,49 +83,99 @@ export function AppShell({
     }
   };
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
+
   const handleLogout = async () => {
-    await fetch("/api/auth", { method: "DELETE" });
-    window.location.reload();
+    try {
+      await fetch("/api/auth", { method: "DELETE" });
+    } finally {
+      window.location.reload();
+    }
   };
 
   if (authInfo?.authEnabled && !authInfo.authenticated) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
-        <form
-          onSubmit={handleLogin}
-          className="glass-panel-elevated w-full max-w-sm space-y-4 rounded-3xl p-6"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF3B5C] via-[#F97316] to-[#38BDF8]">
-              <Lock className="h-5 w-5 text-white" />
-            </div>
+        <div className="grid w-full max-w-3xl gap-6 md:grid-cols-2">
+          <div className="glass-panel flex flex-col justify-between rounded-3xl p-6">
             <div>
-              <h1 className="font-display text-lg font-bold text-white">ReelPulse Studio</h1>
-              <p className="text-xs text-slate-400">Enter dashboard password to unlock</p>
+              <div className="mb-4 flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF3B5C] via-[#F97316] to-[#38BDF8]">
+                  <div className="h-3.5 w-3.5 rotate-45 rounded-sm bg-[#080C15]" />
+                </div>
+                <div>
+                  <div className="font-display text-lg font-bold text-white">ReelPulse Studio</div>
+                  <div className="text-xs text-slate-400">3D Creator Analytics &amp; Scheduler</div>
+                </div>
+              </div>
+              <p className="text-sm leading-relaxed text-slate-300">
+                Track YouTube Shorts, Instagram Reels, and Facebook Page Reels in one unified 3D
+                cockpit — then upload once and schedule everywhere.
+              </p>
+              <ul className="mt-4 space-y-2 text-xs text-slate-400">
+                <li className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#FF3B5C]" />
+                  YouTube Data v3 &amp; Analytics API + native publishAt
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#F97316]" />
+                  Instagram Creator Reels publishing &amp; insights
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
+                  Facebook Page 3-step resumable Reels uploads
+                </li>
+              </ul>
             </div>
+            <p className="mt-6 text-[11px] text-slate-500">
+              After signing in, open <strong className="text-slate-300">Start Here &amp; Guides</strong> for
+              step-by-step Upload, Google Cloud, and Meta Graph API tutorials.
+            </p>
           </div>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Dashboard password"
-            autoFocus
-            required
-            className="w-full rounded-xl border border-white/10 bg-[#070B13] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-[#38BDF8]"
-          />
-          {authError && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/12 px-3 py-2 text-xs text-rose-300">
-              {authError}
-            </div>
-          )}
-          <button
-            type="submit"
-            disabled={signingIn}
-            className="w-full rounded-xl bg-gradient-to-r from-[#FF3B5C] to-[#F97316] py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+
+          <form
+            onSubmit={handleLogin}
+            className="glass-panel-elevated flex flex-col justify-center space-y-4 rounded-3xl p-6"
           >
-            {signingIn ? "Unlocking…" : "Unlock Studio"}
-          </button>
-        </form>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF3B5C] via-[#F97316] to-[#38BDF8]">
+                <Lock className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h1 className="font-display text-lg font-bold text-white">Sign In to Studio</h1>
+                <p className="text-xs text-slate-400">Enter your dashboard password to continue</p>
+              </div>
+            </div>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Dashboard password"
+              autoFocus
+              required
+              className="w-full rounded-xl border border-white/10 bg-[#070B13] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-[#38BDF8]"
+            />
+            {authError && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/12 px-3 py-2 text-xs text-rose-300">
+                {authError}
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full rounded-xl bg-gradient-to-r from-[#FF3B5C] to-[#F97316] py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+            >
+              {signingIn ? "Unlocking…" : "Unlock Studio"}
+            </button>
+          </form>
+        </div>
       </div>
     );
   }

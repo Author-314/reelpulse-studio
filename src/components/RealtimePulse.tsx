@@ -89,7 +89,11 @@ export function RealtimePulse({
           Top active content
         </div>
         <div className="space-y-2">
-          {topContent.slice(0, 3).map((item) => (
+          {topContent.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-slate-400">
+              No active videos for this filter.
+            </div>
+          ) : topContent.slice(0, 3).map((item) => (
             <a
               key={item.id}
               href={item.url}

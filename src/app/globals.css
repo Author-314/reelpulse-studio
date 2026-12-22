@@ -1,67 +1,73 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-void: #06090f;
-  --color-surface: #0e1523;
+  --color-void: #0f0f0f;
+  --color-surface: #151515;
   --color-yt: #ff3b5c;
   --color-ig: #f97316;
   --color-fb: #38bdf8;
   --color-emerald: #10b981;
-  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
-  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-martian-mono), ui-monospace, monospace;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --bg-void: #06090f;
-  --glass-bg: rgba(14, 21, 35, 0.68);
-  --glass-bg-strong: rgba(12, 18, 30, 0.86);
-  --glass-border: rgba(255, 255, 255, 0.09);
-  --glass-highlight: rgba(255, 255, 255, 0.16);
+  --bg: #0f0f0f;
+  --surface: #151515;
+  --surface-elevated: #181818;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --ink: #f0f0f0;
+  --ink-2: #a3a3a3;
+  --ink-3: #6f6f6f;
+  --cyan: #38bdf8;
 }
 
 html,
 body {
-  background-color: var(--bg-void);
-  background-image:
-    radial-gradient(ellipse 80% 50% at 12% -10%, rgba(255, 59, 92, 0.14), transparent 58%),
-    radial-gradient(ellipse 70% 45% at 88% 0%, rgba(56, 189, 248, 0.12), transparent 56%),
-    radial-gradient(ellipse 60% 40% at 50% 105%, rgba(249, 115, 22, 0.08), transparent 60%);
-  background-attachment: fixed;
-  font-family: var(--font-plus-jakarta), system-ui, sans-serif;
-  overflow-x: hidden;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: clip;
+  scroll-padding-top: 24px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .font-display {
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  font-family: var(--font-martian-mono), ui-monospace, monospace;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.font-mono-label {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+/* Matte studio surfaces inspired by Astra */
 .glass-panel {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    0 20px 50px -24px rgba(0, 0, 0, 0.85);
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .glass-panel-elevated {
-  background: linear-gradient(
-    165deg,
-    rgba(22, 32, 52, 0.78) 0%,
-    rgba(11, 17, 29, 0.84) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
-    0 28px 65px -26px rgba(0, 0, 0, 0.92);
+  background: var(--surface-elevated);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
 }
 
 .perspective-stage {
@@ -69,10 +75,11 @@ body {
 }
 
 .studio-grid-bg {
+  background-color: #111111;
   background-image:
-    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
-  background-size: 38px 38px;
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 36px 36px;
 }
 
 /* Custom sleek scrollbar */
@@ -81,14 +88,14 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(6, 9, 15, 0.6);
+  background: #0f0f0f;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(255, 255, 255, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {

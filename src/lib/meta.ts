@@ -426,10 +426,21 @@ export async function publishToFacebook(post: ScheduledPost): Promise<PlatformPo
   }
 }
 
+async function pingGraph(id: string, fields: string, token: string) {
+  const res = await fetch(
+    `${graphBase()}/${id}?fields=${fields}&access_token=${encodeURIComponent(token)}`,
+    { cache: "no-store" }
+  );
+  const data = await res.json();
+  if (!res.ok || data?.error) throw new Error(data?.error?.message || `Graph API error (${res.status})`);
+  return data as { id?: string; username?: string; name?: string };
+}
+
 export async function testMetaConnection(): Promise<{
   instagram?: { ok: boolean; name?: string; id?: string; error?: string };
   facebook?: { ok: boolean; name?: string; id?: string; error?: string };
 }> {
+  const { metaAccessToken, igUserId, fbPageAccessToken, fbPageId } = getAppConfig();
   const out: {
     instagram?: { ok: boolean; name?: string; id?: string; error?: string };
     facebook?: { ok: boolean; name?: string; id?: string; error?: string };
@@ -437,16 +448,16 @@ export async function testMetaConnection(): Promise<{
 
   if (isInstagramConfigured()) {
     try {
-      const ig = await fetchInstagramLiveBundle();
-      out.instagram = { ok: true, name: ig?.accountName, id: ig?.accountId };
+      const d = await pingGraph(igUserId, "username,name", metaAccessToken);
+      out.instagram = { ok: true, name: d.username ? `@${d.username}` : d.name, id: String(d.id || igUserId) };
     } catch (e) {
       out.instagram = { ok: false, error: e instanceof Error ? e.message : "Failed" };
     }
   }
   if (isFacebookConfigured()) {
     try {
-      const fb = await fetchFacebookLiveBundle();
-      out.facebook = { ok: true, name: fb?.accountName, id: fb?.accountId };
+      const d = await pingGraph(fbPageId, "name", fbPageAccessToken);
+      out.facebook = { ok: true, name: d.name, id: String(d.id || fbPageId) };
     } catch (e) {
       out.facebook = { ok: false, error: e instanceof Error ? e.message : "Failed" };
     }

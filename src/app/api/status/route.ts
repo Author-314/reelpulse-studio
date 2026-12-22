@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthEnabled, isAuthenticated } from "@/lib/auth";
+import { isAuthEnabled, requireAuth } from "@/lib/auth";
 import {
   DEFAULT_TIMEZONE,
   getAppConfig,
@@ -12,13 +12,11 @@ import {
 import type { StatusResponse } from "@/lib/types";
 
 export async function GET(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const unauth = await requireAuth();
+  if (unauth) return unauth;
 
   const cfg = getAppConfig();
   const origin = new URL(request.url).origin;
-
   const payload: StatusResponse = {
     channelId: cfg.youtubeChannelId,
     blobConfigured: isBlobConfigured(),
@@ -39,6 +37,5 @@ export async function GET(request: Request) {
         "YouTube schedules natively via Google publishAt. Instagram & Facebook fire via Vercel Schedules (*/15) or an optional external 1-min ping to /api/publish/due with CRON_SECRET.",
     },
   };
-
   return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });
 }

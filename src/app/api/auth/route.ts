@@ -8,30 +8,18 @@ import {
 } from "@/lib/auth";
 
 export async function GET() {
-  const enabled = isAuthEnabled();
-  const authed = await isAuthenticated();
-  return NextResponse.json({ authEnabled: enabled, authenticated: authed });
+  return NextResponse.json({ authEnabled: isAuthEnabled(), authenticated: await isAuthenticated() });
 }
 
 export async function POST(request: Request) {
-  if (!isAuthEnabled()) {
-    return NextResponse.json({ ok: true, authEnabled: false });
-  }
+  if (!isAuthEnabled()) return NextResponse.json({ ok: true, authEnabled: false });
   try {
-    const body = (await request.json()) as { password?: string };
-    const password = String(body.password || "");
-    if (!verifyPassword(password)) {
+    const { password = "" } = (await request.json()) as { password?: string };
+    if (!verifyPassword(String(password))) {
       return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
     }
-    const token = createSessionToken();
     const res = NextResponse.json({ ok: true });
-    res.cookies.set(SESSION_COOKIE_CONFIG.name, token, {
-      httpOnly: SESSION_COOKIE_CONFIG.httpOnly,
-      sameSite: SESSION_COOKIE_CONFIG.sameSite,
-      secure: SESSION_COOKIE_CONFIG.secure,
-      path: SESSION_COOKIE_CONFIG.path,
-      maxAge: SESSION_COOKIE_CONFIG.maxAge,
-    });
+    res.cookies.set(SESSION_COOKIE_CONFIG.name, createSessionToken(), SESSION_COOKIE_CONFIG);
     return res;
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });

@@ -24,6 +24,9 @@ export async function publishPostNow(post: ScheduledPost): Promise<ScheduledPost
       const prev = existingByPlatform.get(platform);
       // Skip platforms that already succeeded (prevents duplicates on retry or native YT publishAt)
       if (prev?.status === "published") return prev;
+      if (platform === "youtube" && prev?.externalId) {
+        return { ...prev, status: "published", publishedAt: prev.publishedAt || new Date().toISOString() };
+      }
       if (platform === "youtube") return publishToYouTube(post);
       if (platform === "instagram") {
         // Only resume an in-flight container; failed/expired attempts create a fresh container

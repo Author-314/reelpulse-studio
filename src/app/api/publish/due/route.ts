@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated, isCronAuthorized } from "@/lib/auth";
+import { isPublishAuthorized } from "@/lib/auth";
 import { processDueScheduledPosts } from "@/lib/publisher";
 
 export const maxDuration = 60;
 
 async function handleRun(request: Request) {
-  const allowed = isCronAuthorized(request) || (await isAuthenticated());
-  if (!allowed) {
+  if (!(await isPublishAuthorized(request))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -20,10 +19,5 @@ async function handleRun(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
-  return handleRun(request);
-}
-
-export async function GET(request: Request) {
-  return handleRun(request);
-}
+export const POST = handleRun;
+export const GET = handleRun;

@@ -1,5 +1,10 @@
 import { format, subDays } from "date-fns";
-import { getAppConfig, isYouTubeOAuthConfigured, isYouTubePublicConfigured } from "./config";
+import {
+  getAppConfig,
+  isAllowedBlobUrl,
+  isYouTubeOAuthConfigured,
+  isYouTubePublicConfigured,
+} from "./config";
 import type {
   ContentItem,
   DateRangeKey,
@@ -75,7 +80,7 @@ const TRAFFIC_LABEL_MAP: Record<string, { label: string; color: string; desc: st
   },
 };
 
-export function getYouTubeAuthUrl(redirectUri: string): string {
+export function getYouTubeAuthUrl(redirectUri: string, state?: string): string {
   const { youtubeClientId } = getAppConfig();
   const params = new URLSearchParams({
     client_id: youtubeClientId,
@@ -85,6 +90,7 @@ export function getYouTubeAuthUrl(redirectUri: string): string {
     prompt: "consent",
     scope: YOUTUBE_OAUTH_SCOPES.join(" "),
   });
+  if (state) params.set("state", state);
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
 
@@ -401,11 +407,11 @@ export async function publishToYouTube(post: ScheduledPost): Promise<PlatformPos
       error: "YouTube OAuth not configured (missing client ID, secret, or refresh token).",
     };
   }
-  if (!post.videoUrl) {
+  if (!post.videoUrl || !isAllowedBlobUrl(post.videoUrl)) {
     return {
       platform: "youtube",
       status: "failed",
-      error: "Missing uploaded video URL.",
+      error: "Video URL must be a valid Vercel Blob HTTPS URL.",
     };
   }
 
@@ -413,7 +419,10 @@ export async function publishToYouTube(post: ScheduledPost): Promise<PlatformPos
     const accessToken = await getYouTubeAccessToken();
     const videoRes = await fetch(post.videoUrl);
     if (!videoRes.ok) throw new Error(`Failed to fetch video from Blob storage (${videoRes.status})`);
-    const videoBuffer = await videoRes.arrayBuffer();
+
+    const contentType = videoRes.headers.get("content-type") || "video/mp4";
+    const headerLength = Number(videoRes.headers.get("content-length") || 0);
+    const contentLength = headerLength > 0 ? headerLength : post.videoSizeBytes;
 
     const baseCaption = post.perPlatformCaption?.youtube || post.caption || "";
     const titleBase = post.title || baseCaption.slice(0, 80) || "New Short";
@@ -434,14 +443,18 @@ export async function publishToYouTube(post: ScheduledPost): Promise<PlatformPos
       statusPayload.publishAt = new Date(post.scheduledAt).toISOString();
     }
 
+    const initHeaders: Record<string, string> = {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json; charset=UTF-8",
+      "X-Upload-Content-Type": contentType,
+    };
+    if (contentLength > 0) {
+      initHeaders["X-Upload-Content-Length"] = String(contentLength);
+    }
+
     const initRes = await fetch(`${YT_UPLOAD_BASE}?uploadType=resumable&part=snippet,status`, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Length": String(videoBuffer.byteLength),
-        "X-Upload-Content-Type": "video/mp4",
-      },
+      headers: initHeaders,
       body: JSON.stringify({
         snippet: {
           title: finalTitle,
@@ -460,15 +473,15 @@ export async function publishToYouTube(post: ScheduledPost): Promise<PlatformPos
     const uploadUrl = initRes.headers.get("location");
     if (!uploadUrl) throw new Error("YouTube did not return a resumable upload Location URL.");
 
-    const putRes = await fetch(uploadUrl, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "video/mp4",
-        "Content-Length": String(videoBuffer.byteLength),
-      },
-      body: videoBuffer,
-    });
+    // Stream directly from Blob to YouTube to avoid buffering 300MB videos in serverless RAM
+    const putHeaders: Record<string, string> = { "Content-Type": contentType };
+    if (contentLength > 0) putHeaders["Content-Length"] = String(contentLength);
 
+    const putInit: RequestInit & { duplex?: "half" } = videoRes.body
+      ? { method: "PUT", headers: putHeaders, body: videoRes.body, duplex: "half" }
+      : { method: "PUT", headers: putHeaders, body: await videoRes.arrayBuffer() };
+
+    const putRes = await fetch(uploadUrl, putInit);
     const putData = await putRes.json();
     if (!putRes.ok || !putData.id) {
       throw new Error(putData?.error?.message || `YouTube video transfer failed (${putRes.status})`);

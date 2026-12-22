@@ -1,7 +1,8 @@
 import { list, put, del } from "@vercel/blob";
-import { isBlobConfigured } from "./config";
+import { isAllowedBlobUrl, isBlobConfigured } from "./config";
 import type { ScheduledPost } from "./types";
 
+// shortcut: single public Blob JSON has no optimistic locking; upgrade to Vercel KV/Postgres if concurrent writes grow
 const QUEUE_PATHNAME = "reelpulse-data/schedule-queue.json";
 
 declare global {
@@ -176,7 +177,7 @@ export async function deleteScheduledPost(id: string): Promise<{ deleted: boolea
 
 export async function deleteMediaBlob(url: string): Promise<void> {
   if (!isBlobConfigured() || !url) return;
-  if (!url.includes(".public.blob.vercel-storage.com")) return;
+  if (!isAllowedBlobUrl(url)) return;
   try {
     await del(url);
   } catch (err) {

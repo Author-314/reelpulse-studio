@@ -7,6 +7,7 @@ export type PublishStatus =
   | "uploading"
   | "processing"
   | "published"
+  | "partial"
   | "failed"
   | "draft";
 
@@ -204,6 +205,7 @@ export interface PlatformPostResult {
   status: PublishStatus;
   externalId?: string;
   externalUrl?: string;
+  igCreationId?: string;
   error?: string;
   publishedAt?: string;
 }

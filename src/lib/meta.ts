@@ -1,4 +1,9 @@
-import { getAppConfig, isFacebookConfigured, isInstagramConfigured } from "./config";
+import {
+  getAppConfig,
+  isAllowedBlobUrl,
+  isFacebookConfigured,
+  isInstagramConfigured,
+} from "./config";
 import type { ContentItem, PlatformPostResult, ScheduledPost } from "./types";
 
 function graphBase(): string {
@@ -227,7 +232,10 @@ export async function fetchFacebookLiveBundle(): Promise<FacebookLiveBundle | nu
   };
 }
 
-export async function publishToInstagram(post: ScheduledPost): Promise<PlatformPostResult> {
+export async function publishToInstagram(
+  post: ScheduledPost,
+  existingCreationId?: string
+): Promise<PlatformPostResult> {
   if (!isInstagramConfigured()) {
     return {
       platform: "instagram",
@@ -235,43 +243,49 @@ export async function publishToInstagram(post: ScheduledPost): Promise<PlatformP
       error: "Instagram Graph API not configured (missing META_ACCESS_TOKEN or IG_USER_ID).",
     };
   }
-  if (!post.videoUrl || !post.videoUrl.startsWith("https://")) {
+  if (!post.videoUrl || !isAllowedBlobUrl(post.videoUrl)) {
     return {
       platform: "instagram",
       status: "failed",
-      error: "Instagram requires a publicly accessible HTTPS video URL (Vercel Blob).",
+      error: "Instagram requires a valid Vercel Blob HTTPS video URL.",
     };
   }
 
   try {
     const { metaAccessToken, igUserId } = getAppConfig();
     const base = graphBase();
-    const caption = [post.perPlatformCaption?.instagram || post.caption, post.hashtags]
-      .filter(Boolean)
-      .join("\n\n");
+    let creationId = existingCreationId;
 
-    // Step 1: Create media container
-    const createRes = await fetch(`${base}/${igUserId}/media`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        media_type: "REELS",
-        video_url: post.videoUrl,
-        caption,
-        access_token: metaAccessToken,
-      }),
-    });
-    const createData = await createRes.json();
-    if (!createRes.ok || !createData.id) {
-      throw new Error(createData?.error?.message || "Instagram container creation failed");
+    if (!creationId) {
+      const caption = [post.perPlatformCaption?.instagram || post.caption, post.hashtags]
+        .filter(Boolean)
+        .join("\n\n");
+
+      // Step 1: Create media container
+      const createRes = await fetch(`${base}/${igUserId}/media`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          media_type: "REELS",
+          video_url: post.videoUrl,
+          caption,
+          access_token: metaAccessToken,
+        }),
+      });
+      const createData = await createRes.json();
+      if (!createRes.ok || !createData.id) {
+        throw new Error(createData?.error?.message || "Instagram container creation failed");
+      }
+      creationId = String(createData.id);
     }
 
-    const creationId = String(createData.id);
-
-    // Step 2: Poll processing status (up to ~120s)
+    // Step 2: Bounded poll (~12s max) so serverless functions never time out;
+    // if still processing, persist igCreationId and resume on the next cron tick.
     let ready = false;
-    for (let attempt = 0; attempt < 24; attempt++) {
-      await new Promise((r) => setTimeout(r, 5000));
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt > 0 || !existingCreationId) {
+        await new Promise((r) => setTimeout(r, 3000));
+      }
       const statusRes = await fetch(
         `${base}/${creationId}?fields=status_code,status&access_token=${encodeURIComponent(
           metaAccessToken
@@ -283,13 +297,20 @@ export async function publishToInstagram(post: ScheduledPost): Promise<PlatformP
         ready = true;
         break;
       }
-      if (statusData.status_code === "ERROR") {
-        throw new Error(statusData.status || "Instagram video encoding error (check H.264/AAC MP4 faststart).");
+      if (statusData.status_code === "ERROR" || statusData.status_code === "EXPIRED") {
+        throw new Error(
+          statusData.status || "Instagram video encoding error (check H.264/AAC MP4 faststart)."
+        );
       }
     }
 
     if (!ready) {
-      throw new Error("Instagram video processing timed out before FINISHED.");
+      return {
+        platform: "instagram",
+        status: "processing",
+        externalId: creationId,
+        igCreationId: creationId,
+      };
     }
 
     // Step 3: Publish container
@@ -310,7 +331,7 @@ export async function publishToInstagram(post: ScheduledPost): Promise<PlatformP
       platform: "instagram",
       status: "published",
       externalId: String(pubData.id),
-      externalUrl: `https://www.instagram.com/`,
+      externalUrl: "https://www.instagram.com/",
       publishedAt: new Date().toISOString(),
     };
   } catch (err) {
@@ -330,11 +351,11 @@ export async function publishToFacebook(post: ScheduledPost): Promise<PlatformPo
       error: "Facebook Graph API not configured (missing FB_PAGE_ID or Page token).",
     };
   }
-  if (!post.videoUrl || !post.videoUrl.startsWith("https://")) {
+  if (!post.videoUrl || !isAllowedBlobUrl(post.videoUrl)) {
     return {
       platform: "facebook",
       status: "failed",
-      error: "Missing uploaded video URL.",
+      error: "Facebook requires a valid Vercel Blob HTTPS video URL.",
     };
   }
 

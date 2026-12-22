@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { isAuthenticated, isCronAuthorized } from "@/lib/auth";
 import { processDueScheduledPosts } from "@/lib/publisher";
 
+export const maxDuration = 60;
+
 async function handleRun(request: Request) {
   const allowed = isCronAuthorized(request) || (await isAuthenticated());
   if (!allowed) {

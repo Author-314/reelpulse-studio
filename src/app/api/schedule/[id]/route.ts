@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { isAuthenticated } from "@/lib/auth";
 import { publishPostNow } from "@/lib/publisher";
 import {
@@ -8,6 +9,18 @@ import {
   updateScheduledPost,
 } from "@/lib/store";
 
+export const maxDuration = 60;
+
+const PatchScheduleSchema = z.object({
+  title: z.string().min(1).max(120).optional(),
+  caption: z.string().max(2200).optional(),
+  scheduledAt: z
+    .string()
+    .refine((s) => !Number.isNaN(Date.parse(s)), "Invalid scheduledAt date")
+    .optional(),
+  status: z.enum(["scheduled", "draft"]).optional(),
+});
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -16,12 +29,21 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const body = (await request.json()) as {
-    title?: string;
-    caption?: string;
-    scheduledAt?: string;
-    status?: "scheduled" | "draft";
-  };
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = PatchScheduleSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid update payload", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+  const body = parsed.data;
 
   const updated = await updateScheduledPost(id, (cur) => ({
     ...cur,
